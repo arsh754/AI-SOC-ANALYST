@@ -60,6 +60,7 @@ def detect_suspicious_process(
         # Create a standardized SecurityAlert.
         alert = SecurityAlert(
             alert_id=f"ALT-{uuid4().hex[:8].upper()}",
+            timestamp=event.timestamp,
             attack_type="Suspicious Process",
             category="Process",
             severity="medium",

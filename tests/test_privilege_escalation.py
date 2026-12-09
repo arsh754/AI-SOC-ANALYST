@@ -92,3 +92,33 @@ def test_normal_process_not_detected():
     alerts = detect_privilege_escalation(events)
 
     assert len(alerts) == 0
+
+
+def test_alert_preserves_event_timestamp():
+    """
+    The privilege alert should use the source event's time.
+    """
+
+    event = create_process_event(
+        "priv-timestamp",
+        "/usr/bin/sudo",
+    )
+
+    # Set a known time in the past.
+    event.timestamp = datetime(
+        2020,
+        1,
+        1,
+        10,
+        0,
+        tzinfo=timezone.utc,
+    )
+
+    alerts = detect_privilege_escalation([event])
+
+    assert len(alerts) == 1
+
+    alert = alerts[0]
+
+    # The alert must keep the event's original time.
+    assert alert.timestamp == event.timestamp

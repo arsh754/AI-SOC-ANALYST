@@ -105,3 +105,25 @@ def test_parser_preserves_original_message():
     assert event.subsystem == "com.apple.network"
     assert event.category == "connection"
     assert event.process_path == "/usr/bin/networkd"
+
+
+def test_parser_extracts_file_path_from_file_created_message():
+    """
+    A supported file-created message should provide the file path
+    to the normalized SecurityEvent.
+    """
+
+    raw_log = {
+        "timestamp": "2026-09-07T12:00:00+05:30",
+        "eventMessage": "File created: /tmp/test.sh",
+        "subsystem": "filesystem",
+        "category": "file",
+        "processImagePath": "/usr/bin/test",
+        "messageType": "Default",
+    }
+
+    event = parse_log(raw_log)
+
+    assert event.event_type == "file"
+    assert event.action == "file_created"
+    assert event.file_path == "/tmp/test.sh"

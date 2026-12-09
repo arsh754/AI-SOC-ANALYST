@@ -98,3 +98,40 @@ def test_brute_force_not_detected_outside_time_window():
     alerts = detect_brute_force(events)
 
     assert len(alerts) == 0
+
+
+def test_brute_force_alert_uses_latest_event_timestamp():
+    """
+    The alert should use the latest included login event's time,
+    even when the input events are not in chronological order.
+    """
+
+    start_time = datetime(
+        2020,
+        1,
+        1,
+        10,
+        0,
+        tzinfo=timezone.utc,
+    )
+
+    events = [
+        create_login_event(
+            event_id=f"login-{i}",
+            timestamp=start_time + timedelta(minutes=i),
+            source_ip="192.168.1.50",
+        )
+        for i in range(5)
+    ]
+
+    # Reverse the input to check that the detector sorts the events.
+    reversed_events = list(reversed(events))
+
+    alerts = detect_brute_force(reversed_events)
+
+    assert len(alerts) == 1
+
+    alert = alerts[0]
+
+    # events[-1] is the latest event: 10:04 AM.
+    assert alert.timestamp == events[-1].timestamp

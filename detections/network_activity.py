@@ -30,10 +30,7 @@ def detect_suspicious_network_activity(
 
     alerts: list[SecurityAlert] = []
 
-    # ---------------------------------------------------------
-    # 1. Detect suspicious ports
-    # ---------------------------------------------------------
-
+    # 1. Detect suspicious ports.
     for event in events:
         if event.event_type != "network":
             continue
@@ -46,6 +43,7 @@ def detect_suspicious_network_activity(
                 alerts.append(
                     SecurityAlert(
                         alert_id=f"ALT-{uuid4().hex[:8].upper()}",
+                        timestamp=event.timestamp,
                         attack_type="Suspicious Network Activity",
                         category="Network",
                         severity="medium",
@@ -64,10 +62,7 @@ def detect_suspicious_network_activity(
 
                 break
 
-    # ---------------------------------------------------------
-    # 2. Detect repeated network connections
-    # ---------------------------------------------------------
-
+    # 2. Detect repeated network connections.
     destination_events = defaultdict(list)
 
     for event in events:
@@ -83,6 +78,7 @@ def detect_suspicious_network_activity(
 
     for destination, network_events in destination_events.items():
 
+        # Sort matching events from oldest to newest.
         network_events.sort(
             key=lambda event: event.timestamp
         )
@@ -107,6 +103,7 @@ def detect_suspicious_network_activity(
                 alerts.append(
                     SecurityAlert(
                         alert_id=f"ALT-{uuid4().hex[:8].upper()}",
+                        timestamp=attempts[-1].timestamp,
                         attack_type="Suspicious Network Activity",
                         category="Network",
                         severity="medium",

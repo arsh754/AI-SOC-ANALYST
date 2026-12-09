@@ -1,4 +1,6 @@
+import ipaddress
 import json
+import re
 import socket
 import subprocess
 from datetime import datetime, timezone
@@ -103,10 +105,7 @@ def classify_macos_event(
         ]
     )
 
-    # ---------------------------------------------------------
     # Authentication
-    # ---------------------------------------------------------
-
     authentication_indicators = [
         "loginwindow",
         "authentication",
@@ -149,10 +148,7 @@ def classify_macos_event(
 
         return "authentication", "authentication_event"
 
-    # ---------------------------------------------------------
     # Privilege / authorization
-    # ---------------------------------------------------------
-
     if "/sudo" in combined or " sudo " in f" {combined} ":
 
         return "privilege", "sudo"
@@ -169,10 +165,7 @@ def classify_macos_event(
 
         return "privilege", "authorization_event"
 
-    # ---------------------------------------------------------
     # File activity
-    # ---------------------------------------------------------
-
     if any(
         indicator in combined
         for indicator in [
@@ -199,10 +192,7 @@ def classify_macos_event(
 
         return "file", "file_event"
 
-    # ---------------------------------------------------------
     # Process activity
-    # ---------------------------------------------------------
-
     if any(
         indicator in combined
         for indicator in [
@@ -227,10 +217,7 @@ def classify_macos_event(
 
         return "process", "process_event"
 
-    # ---------------------------------------------------------
     # Network activity
-    # ---------------------------------------------------------
-
     if any(
         indicator in combined
         for indicator in [
@@ -254,11 +241,61 @@ def classify_macos_event(
 
         return "network", "network_event"
 
-    # ---------------------------------------------------------
     # General system activity
-    # ---------------------------------------------------------
-
     return "system", "log_event"
+
+
+def extract_file_path(message: str) -> str | None:
+    """
+    Extract a file path from the supported sample format:
+
+        File created: /absolute/path
+
+    Return None when the message doesn't match that format.
+    """
+
+    prefix = "file created:"
+
+    # Check the prefix without changing the path's original case.
+    if not message.lower().startswith(prefix):
+        return None
+
+    # Take the text after "File created:" and remove surrounding spaces.
+    path = message[len(prefix):].strip()
+
+    # For now, accept only an absolute path.
+    if not path.startswith("/"):
+        return None
+
+    return path
+
+
+def extract_failed_login_source_ip(message: str) -> str | None:
+    """
+    Extract an IPv4 address from this supported sample format:
+
+        Login failed for user alice from 192.0.2.10
+
+    Return None for unsupported formats or invalid addresses.
+    """
+
+    match = re.fullmatch(
+        r"Login failed for user \S+ from (\S+)",
+        message,
+        flags=re.IGNORECASE,
+    )
+
+    if match is None:
+        return None
+
+    candidate = match.group(1)
+
+    try:
+        address = ipaddress.IPv4Address(candidate)
+    except ipaddress.AddressValueError:
+        return None
+
+    return str(address)
 
 
 def parse_log(raw_log: dict) -> SecurityEvent:
@@ -282,6 +319,18 @@ def parse_log(raw_log: dict) -> SecurityEvent:
     event_type, action = classify_macos_event(
         raw_log
     )
+
+    # Extract a path only for the supported file-created format.
+    file_path = None
+
+    if event_type == "file" and action == "file_created":
+        file_path = extract_file_path(message)
+
+    # Extract an IP only for the supported failed-login format.
+    source_ip = None
+
+    if event_type == "authentication" and action == "login_failed":
+        source_ip = extract_failed_login_source_ip(message)
 
     description = (
         message
@@ -307,11 +356,12 @@ def parse_log(raw_log: dict) -> SecurityEvent:
         action=action,
         source="macos_unified_log",
         severity="low",
+        source_ip=source_ip,
         description=description,
         subsystem=subsystem,
         category=category,
         process_path=process_path,
-        file_path=None,
+        file_path=file_path,
         message_type=message_type,
         raw_message=message,
     )

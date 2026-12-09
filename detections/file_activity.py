@@ -55,10 +55,7 @@ def detect_suspicious_file_activity(
 
         suspicious_reason = None
 
-        # -----------------------------------------------------
         # Check suspicious locations.
-        # -----------------------------------------------------
-
         for path in SUSPICIOUS_PATHS:
 
             if normalized_path.startswith(path):
@@ -69,10 +66,7 @@ def detect_suspicious_file_activity(
 
                 break
 
-        # -----------------------------------------------------
         # Check suspicious extensions.
-        # -----------------------------------------------------
-
         if suspicious_reason is None:
 
             for extension in SUSPICIOUS_EXTENSIONS:
@@ -85,19 +79,14 @@ def detect_suspicious_file_activity(
 
                     break
 
-        # -----------------------------------------------------
         # Ignore normal file activity.
-        # -----------------------------------------------------
-
         if suspicious_reason is None:
             continue
 
-        # -----------------------------------------------------
         # Create standardized SecurityAlert.
-        # -----------------------------------------------------
-
         alert = SecurityAlert(
             alert_id=f"ALT-{uuid4().hex[:8].upper()}",
+            timestamp=event.timestamp,
             attack_type="Suspicious File Activity",
             category="File",
             severity="medium",

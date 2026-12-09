@@ -94,3 +94,33 @@ def test_normal_file_not_detected():
     alerts = detect_suspicious_file_activity(events)
 
     assert len(alerts) == 0
+
+
+def test_alert_preserves_event_timestamp():
+    """
+    The file alert should use the source event's time.
+    """
+
+    event = create_file_event(
+        "file-timestamp",
+        "/tmp/payload.sh",
+    )
+
+    # Set a known time in the past.
+    event.timestamp = datetime(
+        2020,
+        1,
+        1,
+        10,
+        0,
+        tzinfo=timezone.utc,
+    )
+
+    alerts = detect_suspicious_file_activity([event])
+
+    assert len(alerts) == 1
+
+    alert = alerts[0]
+
+    # Verify that the alert keeps the event's time.
+    assert alert.timestamp == event.timestamp

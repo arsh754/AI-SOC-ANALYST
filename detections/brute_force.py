@@ -21,10 +21,7 @@ def detect_brute_force(
 
     failed_logins = defaultdict(list)
 
-    # ---------------------------------------------------------
     # Collect failed login events by source IP.
-    # ---------------------------------------------------------
-
     for event in events:
 
         if (
@@ -35,12 +32,10 @@ def detect_brute_force(
 
     alerts = []
 
-    # ---------------------------------------------------------
     # Analyze the failed logins from each source IP.
-    # ---------------------------------------------------------
-
     for source_ip, login_events in failed_logins.items():
 
+        # Sort events from oldest to newest.
         login_events.sort(
             key=lambda event: event.timestamp
         )
@@ -62,12 +57,10 @@ def detect_brute_force(
             if len(attempts) < threshold:
                 continue
 
-            # -------------------------------------------------
             # Create a standardized SecurityAlert.
-            # -------------------------------------------------
-
             alert = SecurityAlert(
                 alert_id=f"ALT-{uuid4().hex[:8].upper()}",
+                timestamp=attempts[-1].timestamp,
                 attack_type="Brute Force",
                 category="Authentication",
                 severity="high",

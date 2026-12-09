@@ -9,6 +9,9 @@ def create_process_event(
     event_id: str,
     process_path: str,
 ) -> SecurityEvent:
+    """
+    Create a sample process event for the tests.
+    """
 
     return SecurityEvent(
         event_id=event_id,
@@ -30,6 +33,9 @@ def create_process_event(
 
 
 def test_suspicious_process_detected():
+    """
+    A curl process should produce a standardized alert.
+    """
 
     events = [
         create_process_event(
@@ -60,6 +66,9 @@ def test_suspicious_process_detected():
 
 
 def test_suspicious_shell_detected():
+    """
+    A bash process should produce a suspicious-process alert.
+    """
 
     events = [
         create_process_event(
@@ -80,6 +89,9 @@ def test_suspicious_shell_detected():
 
 
 def test_normal_process_not_detected():
+    """
+    A process outside the suspicious list should not create an alert.
+    """
 
     events = [
         create_process_event(
@@ -91,3 +103,33 @@ def test_normal_process_not_detected():
     alerts = detect_suspicious_process(events)
 
     assert len(alerts) == 0
+
+
+def test_alert_preserves_event_timestamp():
+    """
+    The alert should use the time of the source event.
+    """
+
+    event = create_process_event(
+        "process-timestamp",
+        "/usr/bin/curl",
+    )
+
+    # Give the event a fixed time in the past.
+    event.timestamp = datetime(
+        2020,
+        1,
+        1,
+        10,
+        0,
+        tzinfo=timezone.utc,
+    )
+
+    alerts = detect_suspicious_process([event])
+
+    assert len(alerts) == 1
+
+    alert = alerts[0]
+
+    # The alert must keep the original event time.
+    assert alert.timestamp == event.timestamp
