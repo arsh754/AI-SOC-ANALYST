@@ -1,3 +1,4 @@
+import hashlib
 import ipaddress
 import json
 import re
@@ -49,25 +50,31 @@ def collect_macos_logs(minutes: int = 1) -> list[dict]:
 def parse_timestamp(timestamp: str | None) -> datetime:
     """
     Convert a macOS timestamp into a timezone-aware datetime.
+
+    Raise ValueError when the timestamp is missing or invalid.
     """
 
-    if not timestamp:
-        return datetime.now(timezone.utc)
+    if not isinstance(timestamp, str) or not timestamp.strip():
+        raise ValueError("Log timestamp is missing or empty.")
 
     try:
         event_time = datetime.fromisoformat(
-            timestamp.replace("Z", "+00:00")
+            timestamp.strip().replace("Z", "+00:00")
         )
 
-        if event_time.tzinfo is None:
-            event_time = event_time.replace(
-                tzinfo=timezone.utc
-            )
+    except ValueError as error:
+        raise ValueError(
+            f"Invalid log timestamp: {timestamp!r}"
+        ) from error
 
-        return event_time
+    # Preserve the existing behavior for timestamps
+    # that have no time-zone information.
+    if event_time.tzinfo is None:
+        event_time = event_time.replace(
+            tzinfo=timezone.utc
+        )
 
-    except ValueError:
-        return datetime.now(timezone.utc)
+    return event_time
 
 
 def classify_macos_event(
@@ -298,6 +305,37 @@ def extract_failed_login_source_ip(message: str) -> str | None:
     return str(address)
 
 
+def create_macos_event_id(
+    raw_log: dict,
+    host: str,
+) -> str:
+    """
+    Create a repeatable ID from the host and raw JSON record.
+
+    Identical records from the same named host receive the same ID.
+    """
+
+    identity_data = {
+        "host": host,
+        "raw_log": raw_log,
+    }
+
+    # Sorting keys makes dictionary key order consistent.
+    serialized_data = json.dumps(
+        identity_data,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+    )
+
+    # SHA-256 works on bytes, so encode the JSON text as UTF-8.
+    digest = hashlib.sha256(
+        serialized_data.encode("utf-8")
+    ).hexdigest()
+
+    return f"macos-{digest}"
+
+
 def parse_log(raw_log: dict) -> SecurityEvent:
     """
     Convert one raw macOS log event into SecurityEvent.
@@ -338,20 +376,17 @@ def parse_log(raw_log: dict) -> SecurityEvent:
         else "macOS system event"
     )
 
-    raw_event_id = (
-        raw_log.get("activityIdentifier")
-        or raw_log.get("processID")
-        or "unknown"
-    )
+    host = socket.gethostname()
 
-    event_id = (
-        f"macos-{timestamp}-{raw_event_id}"
+    event_id = create_macos_event_id(
+        raw_log=raw_log,
+        host=host,
     )
 
     return SecurityEvent(
         event_id=event_id,
         timestamp=event_time,
-        host=socket.gethostname(),
+        host=host,
         event_type=event_type,
         action=action,
         source="macos_unified_log",

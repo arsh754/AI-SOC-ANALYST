@@ -15,7 +15,20 @@ def build_timeline(
     """
     Build a chronological security timeline from
     investigation evidence.
+
+    Raise ValueError if any supplied evidence belongs
+    to a different investigation.
     """
+
+    # Check ownership before creating any timeline entries.
+    for item in evidence:
+        if item.investigation_id != investigation.investigation_id:
+            raise ValueError(
+                f"Evidence {item.evidence_id} belongs to "
+                f"investigation {item.investigation_id}, "
+                f"not investigation "
+                f"{investigation.investigation_id}."
+            )
 
     sorted_evidence = sorted(
         evidence,

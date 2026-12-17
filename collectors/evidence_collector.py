@@ -34,7 +34,7 @@ def _calculate_integrity_hash(
     event: SecurityEvent,
 ) -> str:
     """
-    Calculate a SHA-256 hash of the original event data.
+    Calculate a SHA-256 hash of the normalized event data.
 
     This allows the evidence record to retain an
     integrity reference to the event that was collected.
@@ -76,7 +76,19 @@ def collect_evidence(
          Source Events
               ↓
            Evidence
+
+    Raise ValueError if the supplied incident does not belong
+    to the investigation.
     """
+
+    # Make sure the investigation and incident belong together
+    # before collecting any evidence.
+    if investigation.incident_id != incident.incident_id:
+        raise ValueError(
+            f"Investigation {investigation.investigation_id} "
+            f"belongs to incident {investigation.incident_id}, "
+            f"not incident {incident.incident_id}."
+        )
 
     incident_alert_ids = set(
         incident.alert_ids

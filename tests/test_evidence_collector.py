@@ -264,9 +264,11 @@ def test_integrity_hash_is_generated():
 def test_no_matching_alerts_returns_empty_list():
     investigation = create_investigation()
 
+    # This incident belongs to the investigation, but its
+    # alert ID is not among the alerts supplied to the collector.
     incident = SecurityIncident(
-        incident_id="INC-002",
-        title="Unrelated Incident",
+        incident_id="INC-001",
+        title="Incident With No Matching Alerts",
         attack_type="Test",
         category="Test",
         severity="low",
